@@ -144,19 +144,6 @@ endif ()
 string (STRIP ${GIT_REPO_VERSION} GIT_REPO_VERSION)
 message (STATUS "Sparta Version: ${GIT_REPO_VERSION}")
 
-#pkg-config support
-configure_file(
-  ${CMAKE_CURRENT_SOURCE_DIR}/cmake/sparta.pc.in
-  ${CMAKE_CURRENT_BINARY_DIR}/sparta.pc
-  @ONLY
-)
-
-install(
-  FILES ${CMAKE_CURRENT_BINARY_DIR}/sparta.pc
-  DESTINATION lib/pkgconfig
-)
-
-
 # Use ccache if we've got it.
 find_program (CCACHE_PROGRAM ccache)
 if (CCACHE_PROGRAM)
@@ -274,12 +261,34 @@ add_subdirectory (test EXCLUDE_FROM_ALL)
 add_subdirectory (example EXCLUDE_FROM_ALL)
 
 #
+# pkg-config support: sparta.pc is generated from Sparta_LIBS
+# (cmake/sparta-config.cmake), the same list CMake consumers link against.
+#
+include (${SPARTA_BASE}/cmake/SpartaPkgConfig.cmake)
+if (USING_SIMDB)
+  # SimDB finds SQLite3 in its own subdirectory, and imported targets are
+  # directory-scoped; make SQLite::SQLite3 visible to the generator here.
+  find_package (SQLite3 3.19 REQUIRED)
+endif ()
+sparta_generate_pkg_config (
+  LIBS         ${Sparta_LIBS}
+  VERSION      ${GIT_REPO_VERSION}
+  # Header-only dependency that is not a CMake target
+  INCLUDE_DIRS ${RAPIDJSON_INCLUDE_DIRS} ${RapidJSON_INCLUDE_DIRS}
+  # Must match what libsparta.a was compiled with (see add_definitions above)
+  CFLAGS       -std=c++${CMAKE_CXX_STANDARD} -DRAPIDJSON_NOMEMBERITERATORCLASS
+  TEMPLATE     ${SPARTA_BASE}/cmake/sparta.pc.in
+  OUTPUT       ${PROJECT_BINARY_DIR}/sparta.pc
+)
+
+#
 # Installation
 #
 install(DIRECTORY sparta/ DESTINATION include/sparta)
 install(DIRECTORY cache/ DESTINATION include/cache)
 install(FILES ${SPARTA_STATIC_LIBS} DESTINATION lib)
 install(DIRECTORY cmake/ DESTINATION lib/cmake/sparta)
+install(FILES ${PROJECT_BINARY_DIR}/sparta.pc DESTINATION lib/pkgconfig)
 install(DIRECTORY scripts/simdb/exporters/ DESTINATION bin/exporters)
 install(PROGRAMS scripts/simdb/simdb_compare DESTINATION bin)
 install(PROGRAMS scripts/simdb/simdb_export DESTINATION bin)
