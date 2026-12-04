@@ -74,8 +74,9 @@ find_package(Threads REQUIRED)
 
 # Populate the Sparta_LIBS variable with the required libraries for
 # basic Sparta linking
-list (APPEND Sparta_LIBS sparta ZLIB::ZLIB Threads::Threads ${YAML_CPP_LIBS}
-  Boost::date_time Boost::iostreams Boost::serialization Boost::timer Boost::program_options)
+set (Sparta_LIBS sparta yaml-cpp::yaml-cpp ZLIB::ZLIB Threads::Threads
+  Boost::date_time Boost::iostreams Boost::serialization Boost::timer Boost::program_options
+  SimDB::simdb)
 
 # If HDF5 is built with MPI support, we also need to add the MPI include dirs and link against the MPI library
 if(HDF5_IS_PARALLEL)
