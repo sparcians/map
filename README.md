@@ -78,6 +78,15 @@ Install the libraries and headers locally on your system:
 sudo cmake --install . --prefix /usr/local
 ```
 
+This also installs a `sparta.pc` file in `<prefix>/lib/pkgconfig`, so
+non-CMake projects can get the compile and link flags from `pkg-config`
+(set `PKG_CONFIG_PATH=<prefix>/lib/pkgconfig` if the prefix is not a
+system location):
+
+```bash
+g++ main.cpp $(pkg-config --cflags --libs sparta)
+```
+
 Build a simulator like Olympia from https://github.com/riscv-software-src/riscv-perf-model
 
 
