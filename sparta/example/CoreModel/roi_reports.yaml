@@ -1,0 +1,13 @@
+content:
+  # One report per ROI in 'roi_regions' (a list/range such as "1-10" or "1,3,5-8").
+  # %ROI% is replaced with each ROI number.
+  report:
+    name:        'Report generation for ROI%ROI% using TRACE markers'
+    roi_regions: 1-10
+    pattern:     top.cpu.core0
+    def_file:    core_stats.yaml
+    dest_file:   core_report%ROI%_xor.json
+    format:      json
+    trigger:
+      start: "notif.testing_notif_channel == %ROI%"
+      stop:  "notif.testing_notif_channel == 0"
