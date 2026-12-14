@@ -294,7 +294,9 @@
   \section report_gen_placeholders Placeholders
 
   Both descriptor and definition files may contain
-  <tt>\%PLACEHOLDER\%</tt> tokens.  Values are given either on the
+  <tt>\%PLACEHOLDER\%</tt> tokens.  <tt>\%ROI\%</tt> is reserved for
+  <tt>roi_regions</tt> (see \ref report_gen_roi) and cannot be given a
+  value here; attempting to do so is an error.  Values are given either on the
   command line:
 
   \verbatim

@@ -1209,6 +1209,16 @@ ReportDescVec createDescriptorsFromFileWithPlaceholderReplacements(
     TreeNode * context,
     const ReportYamlReplacements & placeholder_key_value_pairs)
 {
+    //%ROI% is reserved for 'roi_regions' expansion and cannot be user-defined
+    for (const auto & kv_pair : placeholder_key_value_pairs) {
+        if ("%" + kv_pair.first + "%" == ROI_PLACEHOLDER) {
+            throw SpartaException("The placeholder ") << ROI_PLACEHOLDER
+                << " is reserved for the '" << KEY_ROI_REGIONS << "' report key and "
+                << "cannot be replaced by --report-yaml-replacements (or a "
+                << "replacements yaml file). Found while processing '" << def_file << "'";
+        }
+    }
+
     //Read in the entire file into memory first
     std::ifstream fin(def_file);
     if (!fin) {
