@@ -342,12 +342,12 @@
   \code
   content:
     report:
-      roi_regions: 1-60
       name:        'Report for ROI%ROI%'
       pattern:     top
       def_file:    core_stats.yaml
       dest_file:   core_report%ROI%.json
       format:      json
+      roi_regions: 1-60
       trigger:
         start: "notif.my_start_channel == %ROI%"
         stop:  "notif.my_stop_channel == %ROI%"

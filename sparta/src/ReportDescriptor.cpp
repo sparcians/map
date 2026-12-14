@@ -701,10 +701,13 @@ std::vector<size_t> parseRoiRegions(const std::string & spec, const std::string 
  * block per ROI, replacing every %ROI% in the block with the ROI number:
  *
  *     report:
- *       roi_regions: 1-3
+ *       ...
  *       dest_file:   core_report%ROI%.json
+ *       format:      json
+ *       roi_regions: 1-3
  *       trigger:
- *         start: "notif.my_channel == %ROI%"
+ *         start: "notif.my_start_channel == %ROI%"
+ *         stop:  "notif.my_stop_channel == %ROI%"
  *
  * Each copy gets 'roi_region: <ROI>' added, so the block does not need
  * to spell out 'roi_region' itself. This is a text transformation because
