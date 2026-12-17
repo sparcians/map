@@ -96,7 +96,8 @@
   <tt>header_metadata</tt> | no  |           | Block of arbitrary key/value pairs written to the report header.  See \ref report_gen_metadata.
   <tt>expand-cc</tt>  | no       | false     | When <tt>true</tt> (or <tt>1</tt>), ContextCounter statistics are expanded into their individual internal counters in addition to the aggregate.
   <tt>skip</tt>       | no       | false     | When <tt>true</tt> or <tt>1</tt>, the entry is parsed but no report is created.  Handy for temporarily disabling a report without deleting it.
-  <tt>roi_region</tt> | no       | 0         | Positive integer used to tell apart reports belonging to different regions of interest.  Must be greater than zero when given.
+  <tt>roi_region</tt> | no       | 0         | Positive integer ROI for a single report.  Only the report's start/stop triggers for that ROI are active.  Must be greater than zero when given.  Not needed with <tt>roi_regions</tt>.  See \ref report_gen_roi.
+  <tt>roi_regions</tt> | no      |           | ROI list or range (e.g. <tt>1-60</tt> or <tt>1,3,5-8</tt>).  The report block is replicated once per ROI, with <tt>\%ROI\%</tt> replaced by the ROI number.  See \ref report_gen_roi.
 
   <b>Notes:</b>
   - Keys are not case-translated; spell them exactly as shown.
@@ -293,7 +294,9 @@
   \section report_gen_placeholders Placeholders
 
   Both descriptor and definition files may contain
-  <tt>\%PLACEHOLDER\%</tt> tokens.  Values are given either on the
+  <tt>\%PLACEHOLDER\%</tt> tokens.  <tt>\%ROI\%</tt> is reserved for
+  <tt>roi_regions</tt> (see \ref report_gen_roi) and cannot be given a
+  value here; attempting to do so is an error.  Values are given either on the
   command line:
 
   \verbatim
@@ -320,8 +323,41 @@
         stop:  top.cpu.core0.rob.stats.total_number_retired >= %END_TIME%
   \endcode
 
+  \section report_gen_roi Regions of Interest (ROI)
+
+  A report with <tt>roi_region: N</tt> only has its start/stop triggers
+  active while ROI <tt>N</tt> is active.  The simulator controls the
+  active ROI by posting a <tt>uint64_t</tt> notification, also named
+  <tt>roi_region</tt>, from any node under the root (see
+  <tt>sparta::ReportROI</tt>); Sparta never posts it.  Reports with an
+  ROI cannot use update or toggle triggers.
+
+  To avoid copy/pasting one report per ROI, list the ROIs in
+  <tt>roi_regions</tt> and use <tt>\%ROI\%</tt> wherever the ROI number
+  belongs.  The block is expanded before the file is parsed, only the
+  block containing <tt>roi_regions</tt> is affected, and its
+  <tt>dest_file</tt> must contain <tt>\%ROI\%</tt>.  Each copy gets its
+  <tt>roi_region</tt> set automatically, so the block does not specify it.
+
+  \code
+  content:
+    report:
+      name:        'Report for ROI%ROI%'
+      pattern:     top
+      def_file:    core_stats.yaml
+      dest_file:   core_report%ROI%.json
+      format:      json
+      roi_regions: 1-60
+      trigger:
+        start: "notif.my_start_channel == %ROI%"
+        stop:  "notif.my_stop_channel == %ROI%"
+  \endcode
+
   \section report_gen_errors Common Errors
 
+  - <tt>A report using 'roi_regions' must use %ROI% in its dest_file</tt>,
+    <tt>ROI regions must be greater than zero</tt>, <tt>Invalid ROI range</tt>:
+    see \ref report_gen_roi.
   - <tt>Each report section must contain a 'def_file' entry</tt> /
     <tt>'dest_file' entry</tt>: a required key is missing.
   - <tt>Unrecognized key in report definition file: 'xyz'</tt>: a
@@ -343,6 +379,7 @@
   - <tt>all_report_formats.yaml</tt> - every output format
   - <tt>sprintf_notif_test.yaml</tt> - per-notification output files
   - <tt>context_counters.yaml</tt> - <tt>expand-cc</tt>
+  - <tt>roi_reports.yaml</tt> - <tt>roi_regions</tt> / <tt>\%ROI\%</tt> expansion
   - <tt>foo_descriptor.yaml</tt>, <tt>bar_descriptor.yaml</tt> - placeholders
 
 */

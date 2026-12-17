@@ -58,6 +58,33 @@ def SymlinkTree(src, dst):
             dst = os.path.join(dst_root, f)
             os.symlink(src, dst)
 
+def ExpandRoiRegions(lines):
+    """Mimic Sparta's expansion of report blocks that have 'roi_regions':
+    one copy of the block per ROI with %ROI% replaced by the ROI number."""
+    blocks = [[]]
+    for line in lines:
+        if re.match(r'\s*(-\s+)?report:\s*$', line):
+            blocks.append([])
+        blocks[-1].append(line)
+
+    expanded = []
+    for block in blocks:
+        regions = [re.match(r'\s*roi_regions:\s*["\']?([\d,\s-]+)', l) for l in block]
+        regions = next((m for m in regions if m), None)
+        if not regions:
+            expanded.extend(block)
+            continue
+
+        rois = set()
+        for item in regions.group(1).split(','):
+            first, _, last = item.strip().partition('-')
+            rois.update(range(int(first), int(last or first) + 1))
+
+        body = [l for l in block if not re.match(r'\s*roi_regions:', l)]
+        for roi in sorted(rois):
+            expanded.extend(l.replace('%ROI%', str(roi)) for l in body)
+    return expanded
+
 class SpartaTest:
     @classmethod
     def CreateFromCMake(cls, cmake_text, cmake_dir, copy_files, copy_dirs, unsupported_reports_queue):
@@ -242,7 +269,7 @@ class SpartaTest:
         baseline_reports = []
         for yaml_file in visited_yamls:
             with open(FindYamlFile(yaml_file), 'r') as fin:
-                for line in fin.readlines():
+                for line in ExpandRoiRegions(fin.readlines()):
                     for word, replacement in yaml_replacements.items():
                         line = line.replace('%'+word+'%', replacement)
 

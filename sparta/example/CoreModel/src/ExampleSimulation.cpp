@@ -464,6 +464,12 @@ void ExampleSimulator::configureTree_()
         "Notification channel for testing report toggling on/off (statistics profiling)",
         "stats_profiler"));
 
+    roi_notification_source_.reset(new sparta::ReportROI(
+        getRoot(),
+        "roi_region",
+        "Notification channel announcing the active report ROI",
+        "roi_region"));
+
     legacy_warmup_report_starter_.reset(new sparta::NotificationSource<uint64_t>(
         getRoot(),
         "all_threads_warmup_instruction_count_retired_re4",
@@ -497,6 +503,17 @@ void ExampleSimulator::bindTree_()
         CREATE_SPARTA_HANDLER(ExampleSimulator, postToToggleTrigger_),
         "1 ns",
         getRoot()));
+
+    for (const auto & desc : getSimulationConfiguration()->reports) {
+        num_rois_ = std::max<uint64_t>(num_rois_, desc.getRegionOfInterest());
+    }
+    if (num_rois_ > 0) {
+        roi_driver_trigger_.reset(new sparta::trigger::ExpressionTimeTrigger(
+            "ROIDriver",
+            CREATE_SPARTA_HANDLER(ExampleSimulator, driveROI_),
+            "1 ns",
+            getRoot()));
+    }
 
     static const uint32_t warmup_multiplier = 1000;
     auto gen_expression = [](const uint32_t core_idx) {
@@ -549,6 +566,21 @@ void ExampleSimulator::postRandomNumber_()
     }
 
     random_number_trigger_->reschedule();
+}
+
+void ExampleSimulator::driveROI_()
+{
+    // Even steps enter the next ROI and post the value that starts its report;
+    // odd steps post the value that stops it.
+    const uint64_t step = roi_driver_step_++;
+    if (step % 2 == 0) {
+        const uint64_t roi = (step / 2) % num_rois_ + 1;
+        roi_notification_source_->setActiveROI(roi);
+        testing_notification_source_->postNotification(roi);
+    } else {
+        testing_notification_source_->postNotification(0);
+    }
+    roi_driver_trigger_->reschedule();
 }
 
 void ExampleSimulator::postToToggleTrigger_()
