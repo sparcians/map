@@ -915,6 +915,36 @@ void TestFixesForReportedBugs()
         sim->configureTree();
         EXPECT_THROW(sim->finalizeTree());
     }
+
+    {
+        // Bug #4
+        // A wildcard extension param such as "top.*.node2.extension.foobar"
+        // must not match the literal "top.extension" node. Combined with a
+        // concrete root extension param, finalizeTree() used to throw:
+        //   top never instantiated extension "node2"
+        auto sim_config = std::make_unique<sparta::app::SimulationConfiguration>();
+        sim_config->processParameter("top.*.node2.extension.foobar.int_value", "555");
+        sim_config->processParameter("top.extension.foobar.int_value", "777");
+        sim_config->copyTreeNodeExtensionsFromArchAndConfigPTrees();
+
+        auto scheduler = std::make_unique<sparta::Scheduler>();
+        auto sim = std::make_unique<TestSimulator>(*scheduler);
+
+        sim->configure(0, nullptr, sim_config.get(), false);
+        sim->buildTree();
+        sim->configureTree();
+
+        auto root_ext = sim->getRoot()->createExtension("foobar");
+        EXPECT_NOTEQUAL(root_ext, nullptr);
+        EXPECT_EQUAL(root_ext->getParameterValueAs<uint32_t>("int_value"), 777);
+
+        auto node2_ext = sim->getRoot()->getChild("node1.node2")->createExtension("foobar");
+        EXPECT_NOTEQUAL(node2_ext, nullptr);
+        EXPECT_EQUAL(node2_ext->getParameterValueAs<uint32_t>("int_value"), 555);
+
+        EXPECT_NOTHROW(sim->finalizeTree());
+        sim->finalizeFramework();
+    }
 }
 
 int main(int argc, char** argv)

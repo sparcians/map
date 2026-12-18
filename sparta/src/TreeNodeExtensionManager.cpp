@@ -10,6 +10,22 @@
 namespace sparta
 {
 
+namespace
+{
+
+// ParameterTree::tryGet() matches wildcards in the stored paths, so a lookup of
+// "top.extension" can return the "*" node of "top.*.core*.extension...". Walk
+// up from a looked-up node and verify it really sits under an "extension" node.
+bool isUnderExtensionNode(const ParameterTree::Node * node, uint32_t levels_up)
+{
+    while (node && levels_up-- > 0) {
+        node = node->getParent();
+    }
+    return node && node->getName() == "extension";
+}
+
+} // namespace
+
 using ExtensionsBase = detail::ExtensionsBase;
 using ExtensionsPtr = std::shared_ptr<ExtensionsBase>;
 
@@ -147,7 +163,8 @@ ExtensionsBase * TreeNodeExtensionManager::createExtension(
             //   wildcard: default param value
             //   concrete: override param value
             auto p_path = ext_path + "." + p_name;
-            if (auto wildcard_ptree_node = wildcard_config_ptree_->tryGet(p_path)) {
+            auto wildcard_ptree_node = wildcard_config_ptree_->tryGet(p_path);
+            if (wildcard_ptree_node && isUnderExtensionNode(wildcard_ptree_node, 2)) {
                 auto value = wildcard_ptree_node->peekValue();
                 sparta_assert(!value.empty());
                 p_value = value;
@@ -199,7 +216,7 @@ ExtensionsBase * TreeNodeExtensionManager::createExtension(
     // files to the extension params in its ParameterSet.
     for (auto ptree : {wildcard_config_ptree_, concrete_config_ptree_}) {
         auto ext_node = ptree->tryGet(ext_path, false /*not a leaf*/);
-        if (ext_node) {
+        if (ext_node && isUnderExtensionNode(ext_node, 1)) {
             for (auto p : ext_node->getChildren()) {
                 const auto & [p_name, p_value] = validateParam(p);
 
@@ -381,7 +398,8 @@ std::set<std::string> TreeNodeExtensionManager::getAllConfigExtensionNames(
 {
     std::set<std::string> ext_names;
     for (auto ptree : {wildcard_config_ptree_, concrete_config_ptree_}) {
-        if (auto ext_node = ptree->tryGet(loc + ".extension", false /*not a leaf*/)) {
+        auto ext_node = ptree->tryGet(loc + ".extension", false /*not a leaf*/);
+        if (ext_node && isUnderExtensionNode(ext_node, 0)) {
             for (auto child : ext_node->getChildren()) {
                 ext_names.insert(child->getName());
             }
