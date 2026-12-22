@@ -945,6 +945,60 @@ void TestFixesForReportedBugs()
         EXPECT_NOTHROW(sim->finalizeTree());
         sim->finalizeFramework();
     }
+
+    {
+        // Bug #5
+        // ParameterTree::recursTryGet_() walks a node's children in reverse
+        // insertion order (ParameterTree::Node::getMatcherBegin() uses
+        // children_.rbegin()), and keeps only the *first* matching branch it
+        // finds at each level when must_be_leaf=false ("not a leaf") is used,
+        // i.e. it does not keep searching other candidate branches once one
+        // is found with intermediate tryGet() calls.
+        //
+        // If two unrelated wildcard patterns are registered such that a
+        // later/unrelated pattern's reserved path component ("*") can match
+        // the literal name of an earlier, more specific pattern's node
+        // ("extension"), the later/unrelated branch can be matched first
+        // and returned, hiding the valid, more specific branch entirely:
+        //
+        //   top.node*.extension.foobar.int_value:  777  (registered first)
+        //   top.*.*.*.extension.foobar.int_value:  555  (registered second,
+        //                                                unrelated 3-levels-deep)
+        //
+        // Looking up "top.node1.extension" should resolve through the
+        // "node*" branch (1 level deep) and find "foobar" configured with
+        // int_value=777. The unrelated "*.*.*" branch (3 levels deep)
+        // doesn't even apply to "top.node1" and must not interfere.
+        //
+        // The "*.*.*" pattern also happens to coincidentally match the real
+        // location "top.node1.node2.node3" (since that location is 3 levels
+        // deep). Mark it optional so this test focuses solely on the
+        // "top.node1" lookup bug rather than that unrelated location's
+        // "never instantiated" bookkeeping.
+        auto sim_config = std::make_unique<sparta::app::SimulationConfiguration>();
+        sim_config->processParameter("top.node*.extension.foobar.int_value", "777");
+        sim_config->processParameter("top.*.*.*.extension.foobar.int_value", "555");
+        sim_config->processParameter("top.*.*.*.extension.foobar.optional", "true");
+        sim_config->copyTreeNodeExtensionsFromArchAndConfigPTrees();
+
+        auto scheduler = std::make_unique<sparta::Scheduler>();
+        auto sim = std::make_unique<TestSimulator>(*scheduler);
+
+        sim->configure(0, nullptr, sim_config.get(), false);
+        sim->buildTree();
+        sim->configureTree();
+
+        // Unnamed creation relies on getAllConfigExtensionNames() to discover
+        // "foobar" at this location.
+        auto node1_ext = sim->getRoot()->getChild("node1")->createExtension();
+        EXPECT_NOTEQUAL(node1_ext, nullptr);
+        if (node1_ext) {
+            EXPECT_EQUAL(node1_ext->getParameterValueAs<uint32_t>("int_value"), 777);
+        }
+
+        EXPECT_NOTHROW(sim->finalizeTree());
+        sim->finalizeFramework();
+    }
 }
 
 int main(int argc, char** argv)

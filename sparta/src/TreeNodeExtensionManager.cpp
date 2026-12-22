@@ -215,8 +215,12 @@ ExtensionsBase * TreeNodeExtensionManager::createExtension(
     // Apply all parameters we were given in the arch/config/extension YAML
     // files to the extension params in its ParameterSet.
     for (auto ptree : {wildcard_config_ptree_, concrete_config_ptree_}) {
-        auto ext_node = ptree->tryGet(ext_path, false /*not a leaf*/);
-        if (ext_node && isUnderExtensionNode(ext_node, 1)) {
+        // "extension" must be an exact (non-wildcard) match here. Otherwise, an
+        // unrelated wildcard pattern registered at the same tree depth (e.g.
+        // "top.*.*.*.extension...") could be matched instead of the real
+        // "extension" node, hiding this extension's actual configured params.
+        auto ext_node = ptree->tryGet(ext_path, false /*not a leaf*/, {"extension"});
+        if (ext_node) {
             for (auto p : ext_node->getChildren()) {
                 const auto & [p_name, p_value] = validateParam(p);
 
@@ -398,8 +402,13 @@ std::set<std::string> TreeNodeExtensionManager::getAllConfigExtensionNames(
 {
     std::set<std::string> ext_names;
     for (auto ptree : {wildcard_config_ptree_, concrete_config_ptree_}) {
-        auto ext_node = ptree->tryGet(loc + ".extension", false /*not a leaf*/);
-        if (ext_node && isUnderExtensionNode(ext_node, 0)) {
+        // "extension" must be an exact (non-wildcard) match here. Otherwise, an
+        // unrelated wildcard pattern registered at the same tree depth (e.g.
+        // "top.*.*.*.extension...") could be matched instead of the real
+        // "extension" node, hiding extensions that are actually configured
+        // for this location.
+        auto ext_node = ptree->tryGet(loc + ".extension", false /*not a leaf*/, {"extension"});
+        if (ext_node) {
             for (auto child : ext_node->getChildren()) {
                 ext_names.insert(child->getName());
             }

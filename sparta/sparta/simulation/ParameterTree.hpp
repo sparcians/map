@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <map>
+#include <set>
 #include <any>
 
 #include <boost/algorithm/string.hpp>
@@ -1349,19 +1350,30 @@ namespace sparta
         /*!
          * \brief Try to get a node if it exists. Returns nullptr it it does not
          * \param path Path of the node to retrieve
+         * \param must_be_leaf Require the returned node to be a leaf (have a value)
+         * \param exact_match_names Path component names (e.g. "extension") which,
+         * when encountered while matching \a path against the stored patterns, must
+         * correspond to a node whose own name is an exact (non-wildcard) match.
+         * Without this, a reserved path component like "extension" could be
+         * satisfied by an unrelated wildcard node (e.g. "*") stored for a
+         * completely different pattern, hiding the real match.
          * \return The node at the given path
          */
-        const Node* tryGet(const std::string& path, const bool must_be_leaf = true) const {
-            return tryGet_(path, must_be_leaf);
+        const Node* tryGet(const std::string& path, const bool must_be_leaf = true,
+                           const std::set<std::string> & exact_match_names = {}) const {
+            return tryGet_(path, must_be_leaf, exact_match_names);
         }
 
         /*!
          * \brief tryGet non-const version
          * \param path Path of the node to retrieve
+         * \param must_be_leaf Require the returned node to be a leaf (have a value)
+         * \param exact_match_names See the const overload of tryGet() for details.
          * \return The node at the given path
          */
-        Node* tryGet(const std::string& path, const bool must_be_leaf = true) {
-            return tryGet_(path, must_be_leaf);
+        Node* tryGet(const std::string& path, const bool must_be_leaf = true,
+                    const std::set<std::string> & exact_match_names = {}) {
+            return tryGet_(path, must_be_leaf, exact_match_names);
         }
 
         /*!
@@ -1522,7 +1534,8 @@ namespace sparta
          * \brief Attempt to get a node with a given path while respecting parameter application
          * order.
          */
-        const Node* tryGet_(const std::string& path, const bool must_be_leaf = true) const {
+        const Node* tryGet_(const std::string& path, const bool must_be_leaf = true,
+                           const std::set<std::string> & exact_match_names = {}) const {
             if(path.size() == 0){
                 return root_.get();
             }
@@ -1539,14 +1552,16 @@ namespace sparta
             }
 
             return recursTryGet_<const Node>(static_cast<const Node*>(root_.get()), path,
-                                             immediate_child_name, name_pos, must_be_leaf);
+                                             immediate_child_name, name_pos, must_be_leaf,
+                                             exact_match_names);
         }
 
         /*!
          * \brief Attempt to get a node with a given path while
          * respecting parameter application order. Non-const version
          */
-        Node* tryGet_(const std::string& path, const bool must_be_leaf = true) {
+        Node* tryGet_(const std::string& path, const bool must_be_leaf = true,
+                     const std::set<std::string> & exact_match_names = {}) {
             if(path.size() == 0){
                 return root_.get();
             }
@@ -1563,18 +1578,34 @@ namespace sparta
             }
 
             return recursTryGet_(root_.get(), path,
-                                 immediate_child_name, name_pos, must_be_leaf);
+                                 immediate_child_name, name_pos, must_be_leaf,
+                                 exact_match_names);
         }
 
+        /*!
+         * \brief Core of tryGet()/tryGet_(). Recursively walks matching nodes,
+         * respecting insertion-order precedence (most recently registered
+         * pattern wins).
+         * \param exact_match_names Reserved path component names (e.g.
+         * "extension") that must correspond to an exact (non-wildcard) node
+         * name at this position rather than being satisfiable by an
+         * unrelated wildcard node. Without this, a reserved keyword could be
+         * incidentally matched by some other, unrelated pattern's wildcard
+         * node (e.g. "*") stored at the same tree depth, causing that
+         * unrelated branch to be selected/rejected instead of the real one.
+         */
         template<typename NodeT>
         static NodeT* recursTryGet_(NodeT* node, const std::string& path,
                                     const std::string& match_name,
-                                    size_t name_pos, const bool must_be_leaf)
+                                    size_t name_pos, const bool must_be_leaf,
+                                    const std::set<std::string> & exact_match_names = {})
         {
             sparta_assert(!TreeNode::hasWildcardCharacters(match_name),
                         "Cannot attempt to read a node with a path containing wildcard "
                         "characters. A specific node path must be used. Error in \""
                         << match_name << "\" from \"" << path << "\"");
+
+            const bool require_exact = exact_match_names.count(match_name) != 0;
 
             if(name_pos == std::string::npos){
                 // End of the search.. No deeper
@@ -1582,15 +1613,19 @@ namespace sparta
                 NodeT* backup = nullptr; // First match (if is has no value)
                 auto itr = node->getMatcherBegin();
                 for(; itr != node->getMatcherEnd(); ++itr){
-                    if(itr.matches(match_name)){
-                        if(itr.get()->hasValue() || !must_be_leaf){
-                            itr.get()->incrementReadCount();
-                            if(!result){
-                                result = itr.get(); // Found it
-                            }
-                        }else if(!backup){
-                            backup = itr.get();
+                    if(!itr.matches(match_name)){
+                        continue;
+                    }
+                    if(require_exact && itr.get()->getName() != match_name){
+                        continue;
+                    }
+                    if(itr.get()->hasValue() || !must_be_leaf){
+                        itr.get()->incrementReadCount();
+                        if(!result){
+                            result = itr.get(); // Found it
                         }
+                    }else if(!backup){
+                        backup = itr.get();
                     }
                 }
                 if(result){
@@ -1613,16 +1648,21 @@ namespace sparta
             NodeT* result = nullptr;
             auto itr = node->getMatcherBegin();
             for(; itr != node->getMatcherEnd(); ++itr){
-                if(itr.matches(match_name)){
-                    NodeT* match = recursTryGet_(itr.get(), path, immediate_child_name, name_pos, must_be_leaf);
-                    if(match && (match->hasValue() || !must_be_leaf)) {
-                        match->incrementReadCount();
-                        if(result == nullptr){
-                            result = match;
-                        }
-                    }
-                    // Keep this match as result and continue iterating to mark all matching nodes as read
+                if(!itr.matches(match_name)){
+                    continue;
                 }
+                if(require_exact && itr.get()->getName() != match_name){
+                    continue;
+                }
+                NodeT* match = recursTryGet_(itr.get(), path, immediate_child_name, name_pos,
+                                             must_be_leaf, exact_match_names);
+                if(match && (match->hasValue() || !must_be_leaf)) {
+                    match->incrementReadCount();
+                    if(result == nullptr){
+                        result = match;
+                    }
+                }
+                // Keep this match as result and continue iterating to mark all matching nodes as read
             }
             return result;
         }
