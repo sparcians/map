@@ -118,6 +118,19 @@ private:
     void postToToggleTrigger_();
 
     /*!
+     * \brief Announces the active ROI (the "roi_region" notification) to
+     * Sparta's RoiManager. Only driven when a report uses 'roi_regions'
+     * (or 'roi_region'); it cycles through the ROIs in a fixed schedule,
+     * starting and stopping each ROI's report through the testing notification
+     * channel.
+     */
+    std::unique_ptr<sparta::ReportROI> roi_notification_source_;
+    std::unique_ptr<sparta::trigger::ExpressionTrigger> roi_driver_trigger_;
+    uint64_t num_rois_ = 0;
+    uint64_t roi_driver_step_ = 0;
+    void driveROI_();
+
+    /*!
      * \brief Notification source and dedicated warmup listeners used to mimic
      * legacy report start events.
      */

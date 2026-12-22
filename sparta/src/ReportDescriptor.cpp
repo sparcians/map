@@ -10,6 +10,7 @@
 #include <yaml-cpp/parser.h>
 #include <boost/algorithm/string/classification.hpp>
 #include <boost/algorithm/string/detail/classification.hpp>
+#include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/split.hpp>
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/iterator/iterator_facade.hpp>
@@ -17,6 +18,8 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <set>
+#include <sstream>
 #include <stack>
 
 #include "sparta/app/ReportConfigInspection.hpp"
@@ -627,6 +630,192 @@ bool ReportDescriptor::DescUpdateTracker::checkIfDuplicateUpdate()
     return false;
 }
 
+namespace {
+
+constexpr char ROI_PLACEHOLDER[] = "%ROI%";
+constexpr char KEY_ROI_REGION[]  = "roi_region";
+constexpr char KEY_ROI_REGIONS[] = "roi_regions";
+
+bool isBlankOrComment(const std::string & line)
+{
+    const auto pos = line.find_first_not_of(" \t\r");
+    return pos == std::string::npos || line[pos] == '#';
+}
+
+size_t indentOf(const std::string & line)
+{
+    return line.find_first_not_of(" \t");
+}
+
+//! Line content without indentation, trailing whitespace, or a leading list dash
+std::string contentOf(const std::string & line)
+{
+    std::string content = line;
+    boost::trim(content);
+    if (content.rfind("- ", 0) == 0) {
+        content = content.substr(2);
+        boost::trim(content);
+    }
+    return content;
+}
+
+bool startsWithKey(const std::string & content, const std::string & key)
+{
+    return content.rfind(key + ":", 0) == 0;
+}
+
+//! Parse an ROI list such as "1-60" or "1,3,5-8" into sorted, unique ROIs
+std::vector<size_t> parseRoiRegions(const std::string & spec, const std::string & def_file)
+{
+    std::set<size_t> rois;
+    std::vector<std::string> items;
+    boost::split(items, spec, boost::is_any_of(","));
+
+    auto to_roi = [&](std::string str) {
+        boost::trim(str);
+        size_t end_pos = 0;
+        size_t roi = 0;
+        try {
+            roi = utils::smartLexicalCast<size_t>(str, end_pos);
+        } catch (const SpartaException &) {
+            throw SpartaException("Invalid '") << KEY_ROI_REGIONS << "' value '" << spec
+                << "' in report definition file '" << def_file << "'";
+        }
+        if (roi == 0) {
+            throw SpartaException("ROI regions must be greater than zero ('")
+                << KEY_ROI_REGIONS << "' value '" << spec
+                << "' in report definition file '" << def_file << "')";
+        }
+        return roi;
+    };
+
+    for (const auto & item : items) {
+        const auto dash = item.find('-');
+        if (dash == std::string::npos) {
+            rois.insert(to_roi(item));
+        } else {
+            const size_t first = to_roi(item.substr(0, dash));
+            const size_t last = to_roi(item.substr(dash + 1));
+            if (first > last) {
+                throw SpartaException("Invalid ROI range '") << item << "' in report "
+                    "definition file '" << def_file << "'";
+            }
+            for (size_t roi = first; roi <= last; ++roi) {
+                rois.insert(roi);
+            }
+        }
+    }
+    return std::vector<size_t>(rois.begin(), rois.end());
+}
+
+/*!
+ * \brief Expand report blocks that declare 'roi_regions' into one report
+ * block per ROI, replacing every %ROI% in the block with the ROI number:
+ *
+ *     report:
+ *       ...
+ *       dest_file:   core_report%ROI%.json
+ *       format:      json
+ *       roi_regions: 1-3
+ *       trigger:
+ *         start: "notif.my_start_channel == %ROI%"
+ *         stop:  "notif.my_stop_channel == %ROI%"
+ *
+ * Each copy gets 'roi_region: <ROI>' added, so the block does not need
+ * to spell out 'roi_region' itself. This is a text transformation because
+ * %ROI% is not valid YAML. Blocks without 'roi_regions' are passed through
+ * untouched.
+ */
+std::string expandRoiRegionTemplates(const std::string & yaml,
+                                     const std::string & def_file)
+{
+    if (yaml.find(KEY_ROI_REGIONS) == std::string::npos) {
+        return yaml;
+    }
+
+    std::vector<std::string> lines;
+    std::istringstream in(yaml);
+    for (std::string line; std::getline(in, line);) {
+        lines.emplace_back(std::move(line));
+    }
+
+    std::ostringstream out;
+    size_t i = 0;
+    while (i < lines.size()) {
+        const std::string content = contentOf(lines[i]);
+        const bool is_report = startsWithKey(content, "report") &&
+            isBlankOrComment(content.substr(std::string("report:").size()));
+        if (!is_report) {
+            out << lines[i++] << '\n';
+            continue;
+        }
+
+        // The block extends until the next line that is not indented deeper
+        const size_t report_indent = indentOf(lines[i]);
+        size_t end = i + 1;
+        while (end < lines.size() &&
+               (isBlankOrComment(lines[end]) || indentOf(lines[end]) > report_indent)) {
+            ++end;
+        }
+
+        size_t regions_line = 0;
+        bool has_regions = false;
+        bool has_roi_region = false;
+        bool dest_file_has_roi = false;
+        for (size_t j = i + 1; j < end; ++j) {
+            const std::string c = contentOf(lines[j]);
+            if (!has_regions && startsWithKey(c, KEY_ROI_REGIONS)) {
+                regions_line = j;
+                has_regions = true;
+            } else if (startsWithKey(c, KEY_ROI_REGION)) {
+                has_roi_region = true;
+            } else if (startsWithKey(c, "dest_file")) {
+                dest_file_has_roi = c.find(ROI_PLACEHOLDER) != std::string::npos;
+            }
+        }
+
+        if (!has_regions) {
+            for (size_t j = i; j < end; ++j) {
+                out << lines[j] << '\n';
+            }
+            i = end;
+            continue;
+        }
+
+        if (!dest_file_has_roi) {
+            throw SpartaException("A report using '") << KEY_ROI_REGIONS << "' must use "
+                << ROI_PLACEHOLDER << " in its dest_file so each ROI gets its own file "
+                << "(report definition file '" << def_file << "')";
+        }
+
+        std::string spec = lines[regions_line].substr(
+            lines[regions_line].find(':') + 1);
+        spec = spec.substr(0, spec.find('#'));
+        boost::trim(spec);
+        boost::trim_if(spec, boost::is_any_of("'\""));
+        const auto rois = parseRoiRegions(spec, def_file);
+
+        for (const size_t roi : rois) {
+            const std::string roi_str = std::to_string(roi);
+            for (size_t j = i; j < end; ++j) {
+                std::string line = lines[j];
+                if (j == regions_line) {
+                    if (has_roi_region) {
+                        continue;
+                    }
+                    line = std::string(indentOf(line), ' ') + KEY_ROI_REGION + ": " + ROI_PLACEHOLDER;
+                }
+                boost::replace_all(line, ROI_PLACEHOLDER, roi_str);
+                out << line << '\n';
+            }
+        }
+        i = end;
+    }
+    return out.str();
+}
+
+} // namespace
+
 /*!
  * \brief YAML parser class to turn multi-report definition files:
  *
@@ -685,7 +874,6 @@ class ReportDescriptorFileParserYAML
         static constexpr char KEY_DEST_FILE[]       = "dest_file";
         static constexpr char KEY_PATTERN[]         = "pattern";
         static constexpr char KEY_FORMAT[]          = "format";
-        static constexpr char KEY_ROI_REGION[]      = "roi_region";
         static constexpr char KEY_TRIGGER[]         = "trigger";
         static constexpr char KEY_START[]           = "start";
         static constexpr char KEY_STOP[]            = "stop";
@@ -929,22 +1117,23 @@ class ReportDescriptorFileParserYAML
 
 public:
     explicit ReportDescriptorFileParserYAML(const std::string & def_file) :
-        fin_(),
-        parser_(),
         def_file_(def_file)
     {
         sparta_assert(std::filesystem::exists(def_file_),
                     ("File '" + def_file + "' cannot be found"));
-        fin_.open(def_file.c_str(), std::ios::in);
-        sparta_assert(fin_.is_open());
-        parser_.reset(new YP::Parser(fin_));
+        std::ifstream fin(def_file.c_str(), std::ios::in);
+        sparta_assert(fin.is_open());
+        std::ostringstream buf;
+        buf << fin.rdbuf();
+        init_(buf.str());
     }
 
     explicit ReportDescriptorFileParserYAML(std::istream & content) :
-        fin_(),
-        parser_(new YP::Parser(content)),
         def_file_("<istream>")
     {
+        std::ostringstream buf;
+        buf << content.rdbuf();
+        init_(buf.str());
     }
 
     ReportDescVec parseIntoDescriptors(sparta::TreeNode * context)
@@ -970,7 +1159,13 @@ public:
     }
 
 private:
-    std::ifstream fin_;
+    void init_(const std::string & yaml)
+    {
+        expanded_content_.str(expandRoiRegionTemplates(yaml, def_file_));
+        parser_.reset(new YP::Parser(expanded_content_));
+    }
+
+    std::stringstream expanded_content_;
     std::unique_ptr<YP::Parser> parser_;
     std::string def_file_;
 };
@@ -1029,6 +1224,16 @@ ReportDescVec createDescriptorsFromFileWithPlaceholderReplacements(
     TreeNode * context,
     const ReportYamlReplacements & placeholder_key_value_pairs)
 {
+    //%ROI% is reserved for 'roi_regions' expansion and cannot be user-defined
+    for (const auto & kv_pair : placeholder_key_value_pairs) {
+        if ("%" + kv_pair.first + "%" == ROI_PLACEHOLDER) {
+            throw SpartaException("The placeholder ") << ROI_PLACEHOLDER
+                << " is reserved for the '" << KEY_ROI_REGIONS << "' report key and "
+                << "cannot be replaced by --report-yaml-replacements (or a "
+                << "replacements yaml file). Found while processing '" << def_file << "'";
+        }
+    }
+
     //Read in the entire file into memory first
     std::ifstream fin(def_file);
     if (!fin) {
