@@ -14,6 +14,23 @@
 
 TEST_INIT
 
+namespace sparta
+{
+    // Moves an empty CircularBuffer's window so tests can start at a
+    // large index without billions of push_backs
+    class CircularBufferTester
+    {
+    public:
+        template<class DataT>
+        static void setWindowIndex(CircularBuffer<DataT> & cir_buffer, const uint64_t window_idx)
+        {
+            sparta_assert(cir_buffer.size() == 0);
+            cir_buffer.start_idx_ = window_idx;
+            cir_buffer.end_idx_ = window_idx;
+        }
+    };
+}
+
 //#define PIPEOUT_GEN
 struct dummy_struct
 {
@@ -443,6 +460,56 @@ void testEraseInsert()
     rtn.enterTeardown();
 }
 
+void testLargeWindowIndex()
+{
+    sparta::RootTreeNode  rtn;
+    sparta::Scheduler sched;
+    sparta::ClockManager  cm(&sched);
+    sparta::Clock::Handle root_clk;
+    sparta::StatisticSet  buf10_stats(&rtn);
+    root_clk = cm.makeRoot(&rtn, "root_clk");
+    cm.normalize();
+
+    // Buffer setup
+    const uint32_t BUF_SIZE = 10;
+    sparta::CircularBuffer<uint32_t> cir_buffer("test_circ_buffer", BUF_SIZE,
+                                              root_clk.get(), &buf10_stats);
+
+    // Half of the entries end up below 2^32, the other half above
+    const uint64_t start_idx = (uint64_t(1) << 32) - BUF_SIZE/2;
+    sparta::CircularBufferTester::setWindowIndex(cir_buffer, start_idx);
+    for(uint32_t i = 0; i < BUF_SIZE; ++i) {
+        cir_buffer.push_back(i);
+    }
+
+    sparta::CircularBuffer<uint32_t>::iterator it = cir_buffer.begin();
+    for(uint32_t i = 0; i < BUF_SIZE; ++i) {
+        EXPECT_TRUE(it.isValid());
+        EXPECT_EQUAL(*it, i);
+        EXPECT_NOTHROW(++it);
+    }
+    EXPECT_TRUE(it == cir_buffer.end());
+
+    // Push the rest of the window past 2^32
+    sparta::CircularBuffer<uint32_t>::iterator old_it = cir_buffer.begin();
+    for(uint32_t i = 0; i < BUF_SIZE; ++i) {
+        cir_buffer.push_back(i + BUF_SIZE);
+    }
+    EXPECT_FALSE(old_it.isValid());
+
+    it = cir_buffer.begin();
+    EXPECT_TRUE(it.isValid());
+    EXPECT_NOTHROW(cir_buffer.erase(it));
+    EXPECT_FALSE(it.isValid());
+    EXPECT_EQUAL(cir_buffer.size(), BUF_SIZE - 1);
+
+    EXPECT_NOTHROW(cir_buffer.insert(cir_buffer.begin(), 42));
+    EXPECT_EQUAL(cir_buffer.size(), BUF_SIZE);
+    EXPECT_EQUAL(*(cir_buffer.begin()), 42);
+
+    rtn.enterTeardown();
+}
+
 void testCollection()
 {
     sparta::RootTreeNode  rtn;
@@ -588,6 +655,7 @@ int main()
     testForwardIterators();
     testReverseIterators();
     testEraseInsert();
+    testLargeWindowIndex();
     testStatsOutput();
     testStruct();
 
