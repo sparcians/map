@@ -39,17 +39,38 @@ Examples:
 
 ## Building Sparta
 
-Follow the directions found in [map/README.md](https://github.com/sparcians/map/tree/master#building-map).
+Follow the directions found in
+[map/README.md](https://github.com/sparcians/map/README.md#building-sparta)
+to build Sparta.
 
-## Developing on Sparta
+### SimDB Support
 
-See CONTRIBUTING.md
+Beginning with map\_v2.1, Sparta's backend for data collection
+(reports, pipeline collection) was enhanced to use SimDB: a SQLite
+database backend.  In map_v3.0, all of pipeout collection (`-z`
+option) was converted to use SimDB exlusively.  In addition, the argos
+tools (part of Helios tools at the top level of map) was moved to use
+SimDB with a new user graphical interface.
+
+To understand what SimDB is, read the online
+[documentation](https://github.com/sparcians/simdb/blob/main/docs/book/book.pdf)
 
 ### Python Shell (not well supported)
 
-To build Sparta with the python shell:
+To build Sparta with the python shell (extended directions from
+previous step):
 
 1. `mkdir build-python` (directory name not important)
 2. `cd build-python`
 3. `cmake -DCMAKE_BUILD_TYPE=[Debug|Release] -DCOMPILE_WITH_PYTHON=ON ..`
 4. `make`
+
+Building Sparta with python support enables the python shell to
+simulators build using Sparta.  Specifically, a new command line
+option is enabled : `--python-shell`.  On a fully realized simulation,
+the user is able to peruse the Sparta simulation tree, look at stats,
+registers (if functional model), and parameters via python.
+
+## Developing on Sparta
+
+See [CONTRIBUTING.md](https://github.com/sparcians/map/blob/master/sparta/CONTRIBUTING.md)
