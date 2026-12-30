@@ -27,12 +27,12 @@ MAP is divided into two parts:
 
 Current development branches:
 
-| Release  | Major Changes                                                                       |
-|----------|-------------------------------------------------------------------------------------|
-| map_v2.0 | Development prior to SimDB integration                                              |
-| map_v2.1 | SimDB integration/report generation support                                         |
-| map_v2.2 | TreeNode Extensions API Update                                                      |
-| map_v3.0 | Brand new Argos pipeline collection mechanism coupled with a brand new Argos viewer |
+| Release  | Major Changes                                                                       | Supported |
+|----------|-------------------------------------------------------------------------------------|-----------|
+| map_v2.0 | Development prior to SimDB integration                                              | No        |
+| map_v2.1 | SimDB integration/report generation support                                         | No        |
+| map_v2.2 | TreeNode Extensions API Update                                                      | Yes       |
+| map_v3.0 | Brand new Argos pipeline collection mechanism coupled with a brand new Argos viewer | Yes       |
 
 Clone MAP with the `--recursive` option to also clone the git
 submodules, and `--branch map_v3.0` to clone the latest stable v3.0.
