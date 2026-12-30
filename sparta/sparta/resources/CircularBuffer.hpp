@@ -689,7 +689,7 @@ namespace sparta
 
         // Used by the internal iterator type to see if it's still
         // valid
-        bool isValidIterator_(uint32_t window_idx) const {
+        bool isValidIterator_(uint64_t window_idx) const {
             return (window_idx >= start_idx_ && window_idx < end_idx_);
         }
 
@@ -789,6 +789,9 @@ namespace sparta
         //////////////////////////////////////////////////////////////////////
         // Collectors
         std::unique_ptr<collection::IterableCollector<CircularBuffer<value_type> > > collector_;
+
+        // Unit test access
+        friend class CircularBufferTester;
     };
 
     ////////////////////////////////////////////////////////////////////////////////
