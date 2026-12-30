@@ -47,10 +47,10 @@ to build Sparta.
 
 Beginning with map\_v2.1, Sparta's backend for data collection
 (reports, pipeline collection) was enhanced to use SimDB, a SQLite
-database backend. In map_v3.0, all pipeout collection (`-z`
-option) was converted to use SimDB exclusively. In addition, the Argos
-tools (part of the Helios tools at the top level of MAP) were moved to use
-SimDB with a new user graphical interface.
+database backend. In map_v3.0, all pipeout collection (`-z` option)
+was converted to use SimDB exclusively. In addition, the Argos tools
+(part of the Helios tools at the top level of MAP) were moved to use
+SimDB with a new graphical interface.
 
 To understand what SimDB is, read the online
 [documentation](https://github.com/sparcians/simdb/blob/main/docs/book/book.pdf)
