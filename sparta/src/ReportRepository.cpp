@@ -548,7 +548,7 @@ private:
                         break;
                     }
                     default:
-                        sparta_assert("Unreachable");
+                        sparta_assert(false, "Unreachable");
                 }
 
                 //Do not call ExpressionTrigger::setReferenceEvent() for update
