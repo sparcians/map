@@ -2461,12 +2461,16 @@ namespace sparta {
                 was_clean = was_clean &
                     populateFromEntityHelper_<bool, EntityType, T>(pair_cache, pair, owner);
             }
-            if(arbitrary_pairs_.size() > 0) {
-
+            if(arbitrary_pairs_.size() > 0)
+            {
                 // positional collected arguments always invoke a change.
                 was_clean = false;
                 populatePositionalArguments_<void, EntityType, T, Targs...>(
                     pair_cache, owner, pos_args...);
+            }
+            else {
+                sparta_assert(sizeof...(pos_args) == 0,
+                              "Positional arguments supplied, but there are no arbitrary pairs registers");
             }
             if(!argosFormatPair.empty()) {
                 size_t count = std::count(argosFormatPair.begin(),
