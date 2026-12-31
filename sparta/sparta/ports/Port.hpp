@@ -196,17 +196,17 @@ namespace sparta
          * default port doesn't have a delay.
          */
         virtual void setPortDelay(sparta::Clock::Cycle ) {
-            sparta_assert ("ERROR:Parent port's don't have delays" == 0);
+            sparta_assert(false, "ERROR:Parent port's don't have delays");
         }
 
         //! Add a double version for SyncPort.h
         virtual void setPortDelay(double ) {
-            sparta_assert ("ERROR:Parent port's don't have delays" == 0);
+            sparta_assert(false, "ERROR:Parent port's don't have delays");
         }
 
         //! Get this Port's static delay
         virtual Clock::Cycle getPortDelay() const {
-            sparta_assert ("ERROR:Parent port's don't have delays" == 0);
+            sparta_assert(false, "ERROR:Parent port's don't have delays");
             return 0;
         }
 
