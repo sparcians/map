@@ -1,0 +1,9 @@
+<map id="sparta::Queue::erase" name="sparta::Queue::erase">
+<area shape="rect" id="Node000001" title="Erase the value referenced by an iterator." alt="" coords="5,63,145,88"/>
+<area shape="rect" id="Node000002" href="$classsparta_1_1Queue.html#a915dd6ca633073a011f76529959a269c" title="STL &#45; like end operation, starts at element one past head." alt="" coords="222,5,350,31"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="124,59,220,33,222,38,126,65"/>
+<area shape="rect" id="Node000003" href="$classsparta_1_1Queue_1_1QueueIterator.html#af972a2625eb91297e07800d40e343da7" title=" " alt="" coords="193,55,379,96"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="145,73,177,73,177,78,145,78"/>
+<area shape="rect" id="Node000004" href="$classsparta_1_1Queue_1_1QueueIterator.html#a00789211ecb7a265ca881fa9a199e8a1" title=" " alt="" coords="193,120,379,161"/>
+<area shape="poly" id="edge3_Node000001_Node000004" title=" " alt="" coords="120,86,204,113,203,118,118,91"/>
+</map>
