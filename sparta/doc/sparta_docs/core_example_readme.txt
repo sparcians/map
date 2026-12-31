@@ -280,13 +280,13 @@
 
   This will create a single database file for the Argos viewer (*.db)
 
-  Launch the Argos viewer (this assumes wx has been installed).
+  Launch the Argos viewer (this assumes argos has been installed,
+  refer to Sparta installation for details).
 
   \code
   % pwd
   $HOME/map/sparta/build/example/CoreModel
-  % python3 $HOME/map/helios/pipeViewer/pipe_view/argos.py \
-         --database my_pipeout.db
+  % argos --database my_pipeout.db
 
   \endcode
 
