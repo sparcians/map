@@ -168,8 +168,6 @@ CommandLineSimulator::CommandLineSimulator(const std::string& usage,
         ("help-brief",
          "Show brief help on stdout then exit",
          "Brief help for common commands")
-        ("verbose-help",
-         "Deprecated. Use --help")
         ("help-topic",
          named_value<std::string>("TOPIC", &help_topic_),
          "Show help information on a particular topic then exit. Use \"topics\" as TOPIC to show "
@@ -588,24 +586,6 @@ CommandLineSimulator::CommandLineSimulator(const std::string& usage,
          "Disable pretty print / verbose print for all JSON statistics reports")
         ("omit-zero-value-stats-from-json_reduced",
          "Omit all statistics that have value 0 from json_reduced statistics reports")
-        ("report-warmup-icount",
-         named_value<uint64_t>(""),
-         "DEPRECATED")
-        ("report-warmup-counter",
-         named_value<std::vector<std::string>>("", 2, 2)->multitoken(),
-         "DEPRECATED")
-        ("report-update-ns",
-         named_value<uint64_t>(""),
-         "DEPRECATED")
-        ("report-update-cycles",
-         named_value<std::vector<std::vector<std::string>>>("", 1, 2)->multitoken(),
-         "DEPRECATED")
-        ("report-update-icount",
-         named_value<std::vector<std::string>>("", 1, 3)->multitoken(),
-         "DEPRECATED")
-        ("report-update-counter",
-         named_value<std::vector<std::string>>("", 2, 2)->multitoken(),
-         "DEPRECATED")
         ("report-on-error",
          "Write reports normally even if simulation that has made it into the 'running' stage is "
          "exiting because of an exception during a run. This includes the automatic summary. "
@@ -776,7 +756,6 @@ bool CommandLineSimulator::parse(int argc,
         bool delayed_start = false;
         uint32_t dash_p_config_applicators_used = 0;
 
-        bool throw_report_deprecated = false;
         for(size_t i = 0; i < opts.options.size(); /*increment conditionally*/){
             // Option: parameter -1 [top.cpu0.params.foo, 100] [-p, top.cpu0.params.foo, 100] 0 0
             auto o = opts.options[i];
@@ -1141,24 +1120,6 @@ bool CommandLineSimulator::parse(int argc,
                 }
                 sim_config_.setMemoryUsageDefFile(def_file);
                 opts.options.erase(opts.options.begin() + i);
-            }else if (o.string_key == "report-warmup-icount") {
-                throw_report_deprecated = true;
-                ++i;
-            }else if (o.string_key == "report-warmup-counter") {
-                throw_report_deprecated = true;
-                ++i;
-            }else if (o.string_key == "report-update-ns") {
-                throw_report_deprecated = true;
-                ++i;
-            }else if (o.string_key == "report-update-cycles") {
-                throw_report_deprecated = true;
-                ++i;
-            }else if (o.string_key == "report-update-counter") {
-                throw_report_deprecated = true;
-                ++i;
-            }else if (o.string_key == "report-update-icount") {
-                throw_report_deprecated = true;
-                ++i;
             }else if (o.string_key == "simdb-apps") {
                 for(const auto & app_name : o.value){
                     sim_config_.simdb_config.enableApp(app_name);
@@ -1539,27 +1500,6 @@ bool CommandLineSimulator::parse(int argc,
             }
         }
 
-        if (throw_report_deprecated) {
-            std::ostringstream oss;
-
-            oss << std::endl;
-            oss << "* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *" << std::endl;
-            oss << "The following command-line options have been deprecated: " << std::endl;
-            oss << "\t--report-warmup-icount"   << std::endl;
-            oss << "\t--report-warmup-counter"  << std::endl;
-            oss << "\t--report-update-ns"       << std::endl;
-            oss << "\t--report-update-cycles"   << std::endl;
-            oss << "\t--report-update-counter"  << std::endl;
-            oss << "\t--report-update-icount"   << std::endl << std::endl;
-            oss << "Please refer to the files 'ReportTriggers.txt' and 'SubreportTriggers.txt'" << std::endl;
-            oss << "found in this directory for more information on how to specify these options" << std::endl;
-            oss << "from YAML files directly." << std::endl;
-            oss << "* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * *";
-            oss << std::endl;
-
-            throw SpartaException(oss.str());
-        }
-
         // The only config applicators that can be used along with read-final-config is -p options.
         // not --arch or -c options. This is because really, --read-final-config should contain MOST
         // config. -p can override a few things like trace parameters or something, but there should
@@ -1667,11 +1607,6 @@ bool CommandLineSimulator::parse(int argc,
     }
 
     if(vm_.count("help")){
-        showVerboseHelp_();
-        err_code = 0;
-        return false;
-    } else if(vm_.count("verbose-help")){
-        std::cout << "Warning: --verbose-help is deprecated and will be removed in SPARTA 1.5. Use --help instead" << std::endl;
         showVerboseHelp_();
         err_code = 0;
         return false;

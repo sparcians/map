@@ -18,7 +18,7 @@ _THIS_DIR = os.path.dirname(os.path.realpath(__file__))
 _NEW_ARGOS = os.path.normpath(
     os.path.join(
         _THIS_DIR,
-        '..', '..', '..',
+        '..', '..',
         'sparta', 'simdb', 'python', 'argos', 'argos.py',
     )
 )

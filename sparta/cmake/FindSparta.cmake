@@ -1,7 +1,7 @@
 include(FindPackageHandleStandardArgs)
 
 if(NOT SPARTA_FOUND)
-    find_package(Boost REQUIRED COMPONENTS timer filesystem serialization program_options)
+    find_package(Boost REQUIRED CONFIG COMPONENTS timer filesystem serialization program_options)
     find_package(HDF5 REQUIRED COMPONENTS CXX)
     find_package(SQLite3 REQUIRED)
     find_package(ZLIB REQUIRED)

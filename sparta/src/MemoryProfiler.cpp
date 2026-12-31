@@ -431,7 +431,7 @@ private:
                         break;
                     }
                     default:
-                        sparta_assert("Unreachable");
+                        sparta_assert(false, "Unreachable");
                         break;
                 }
 
@@ -494,7 +494,7 @@ private:
                         break;
                     }
                     default:
-                        sparta_assert("Unreachable");
+                        sparta_assert(false, "Unreachable");
                         break;
                 }
 
